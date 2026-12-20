@@ -1,0 +1,17 @@
+{
+  "name": "@bldrs-ai/voxgrid",
+  "version": "0.1.0",
+  "description": "A shared voxel grid type, its validation and frame/placement helpers. No three.js, no DOM.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "engines": {"node": ">=18"},
+  "repository": {"type": "git", "url": "git+https://github.com/bldrs-ai/voxgrid.git"},
+  "scripts": {"test": "node --test"}
+}
