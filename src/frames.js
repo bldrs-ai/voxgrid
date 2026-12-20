@@ -11,7 +11,8 @@ export const WGS84 = 'wgs84'
  * link contributes the identity here, and the anchor is returned in `anchor`
  * for the caller (Share's earthFrame) to apply.
  *
- * With no `frameDefs`, `frameId` is taken to be a root of its own.
+ * With no `frameDefs`, `frameId` is taken to be a root of its own. A root
+ * (`parent: null`) takes no matrix; the walk stops before it.
  *
  * @param {{frameDefs?: import('./types.js').FrameDef[]}} grid
  * @param {string} frameId
@@ -53,13 +54,14 @@ export function resolveFrameChain(grid, frameId) {
       chain.push(WGS84)
       return {root: WGS84, matrix: acc, chain, anchor}
     }
+    if (def.parent === null || def.parent === undefined) {
+      // A root has nothing to map into, so any matrix on it is not applied.
+      return {root: id, matrix: acc, chain}
+    }
     if (!def.matrix || def.matrix.length !== 16) {
       throw new Error(`voxgrid: frame '${id}' has no 16-number matrix`)
     }
     acc = multiply(def.matrix, acc)
-    if (def.parent === null || def.parent === undefined) {
-      return {root: id, matrix: acc, chain}
-    }
     id = def.parent
   }
 }

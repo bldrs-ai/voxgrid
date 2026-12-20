@@ -97,3 +97,13 @@ test('invert handles a general affine (rotation + translation + scale)', (t) => 
   const m = fromRows([[2 * c, -2 * s, 0, 5], [2 * s, 2 * c, 0, -3], [0, 0, 3, 9], [0, 0, 0, 1]])
   near(t, multiply(m, invert(m)), identity(), 1e-12)
 })
+
+test('parentToIndex accepts a precomputed inverse; invertMatrix is invert', async (t) => {
+  const {parentToIndex, invertMatrix, indexToParent} = await import('../src/index.js')
+  t.assert.equal(invertMatrix, invert)
+  const m = fromRows([[0, 2, 0, 1], [2, 0, 0, 1], [0, 0, 2, 1], [0, 0, 0, 1]])
+  const inv = invertMatrix(m)
+  const p = indexToParent(m, [3, 4, 5])
+  near(t, parentToIndex(m, p, inv), [3, 4, 5], 1e-12)
+  near(t, parentToIndex(m, p), parentToIndex(m, p, inv), 1e-12)
+})

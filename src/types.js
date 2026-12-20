@@ -8,7 +8,11 @@
 
 /**
  * A material. `color` is `[r, g, b]` or `[r, g, b, a]`, each 0..1, or a CSS
- * hex string `#rrggbb` / `#rrggbbaa`. `sourceCode` keeps the source's own code.
+ * hex string `#rrggbb` / `#rrggbbaa`. Both forms are sRGB display values, not
+ * linear: three.js r152+ reads `Color.setRGB(r, g, b)` in its linear working
+ * space unless told otherwise, so convert with
+ * `color.setRGB(r, g, b, SRGBColorSpace)`. `materialColor(m)` normalizes
+ * either form to `[r, g, b, a]`. `sourceCode` keeps the source's own code.
  * Other fields (a reader's own extras, e.g. `bio`) are allowed and ignored.
  * @typedef {object} Material
  * @property {number} id 1..255 (Uint8Array cells) or 1..65535 (Uint16Array); 0 is empty
@@ -39,7 +43,8 @@
 
 /**
  * A frame: a matrix into its parent, or an east-north-up anchor on `wgs84`.
- * A frame with no parent (`null`) is a root (a microscope stage, DICOM LPS).
+ * A frame with no parent (`null`) is a root (a microscope stage, DICOM LPS)
+ * and takes no matrix. A `placement.frame` cannot be 'wgs84' itself.
  * @typedef {object} FrameDef
  * @property {string} id
  * @property {string|null} parent a frame id, 'wgs84', or null for a root
@@ -48,6 +53,8 @@
  */
 
 /**
+ * With a `placementTrack`, the track wins and `Placement.matrix` is the rest
+ * pose and the fallback. A 'linear' track's keys must share one handedness.
  * @typedef {object} PlacementTrack
  * @property {Float64Array} times
  * @property {Float64Array} matrices 16 per time
@@ -60,7 +67,7 @@
  * @property {Float64Array} times T times
  * @property {Uint32Array} cells N cell indices
  * @property {Float32Array|Float64Array} position T*N*3
- * @property {Float32Array|Float64Array} rotation T*N*4 axis (xyz) then angle in radians
+ * @property {Float32Array|Float64Array} rotation T*N*4 unit quaternions [x, y, z, w]
  * @property {Float32Array|Float64Array} scale T*N*3
  */
 
@@ -69,7 +76,7 @@
  * @property {number} time
  * @property {Uint8Array|Uint16Array} materials M material ids
  * @property {Float32Array|Float64Array} position M*3
- * @property {Float32Array|Float64Array} rotation M*4 axis (xyz) then angle in radians
+ * @property {Float32Array|Float64Array} rotation M*4 unit quaternions [x, y, z, w]
  * @property {Float32Array|Float64Array} scale M*3
  */
 

@@ -15,7 +15,7 @@ test('no frameDefs: the frame is a root of its own', (t) => {
 test('chain composes matrices up to the root, child first', (t) => {
   const grid = {
     frameDefs: [
-      {id: 'stage', parent: null, matrix: translate(100, 0, 0)},
+      {id: 'stage', parent: null},
       {id: 'objective', parent: 'stage', matrix: scale(2)},
       {id: 'sample', parent: 'objective', matrix: translate(1, 2, 3)},
     ],
@@ -23,9 +23,9 @@ test('chain composes matrices up to the root, child first', (t) => {
   const r = resolveFrameChain(grid, 'sample')
   t.assert.equal(r.root, 'stage')
   t.assert.deepEqual(r.chain, ['sample', 'objective', 'stage'])
-  // point in sample: translate(1,2,3) -> scale 2 -> translate 100
-  near(t, transformPoint(r.matrix, [0, 0, 0]), [102, 4, 6])
-  near(t, transformPoint(resolveFrameChain(grid, 'objective').matrix, [1, 1, 1]), [102, 2, 2])
+  // point in sample: translate(1,2,3) -> scale 2; the root adds nothing
+  near(t, transformPoint(r.matrix, [0, 0, 0]), [2, 4, 6])
+  near(t, transformPoint(resolveFrameChain(grid, 'objective').matrix, [1, 1, 1]), [2, 2, 2])
 })
 
 test('wgs84 ENU anchor: root is wgs84, anchor returned', (t) => {
@@ -43,7 +43,7 @@ test('wgs84 ENU anchor: root is wgs84, anchor returned', (t) => {
 })
 
 test('unresolved frame and cycles throw', (t) => {
-  t.assert.throws(() => resolveFrameChain({frameDefs: [{id: 'a', parent: null, matrix: identity()}]}, 'b'), /not defined/)
+  t.assert.throws(() => resolveFrameChain({frameDefs: [{id: 'a', parent: null}]}, 'b'), /not defined/)
   t.assert.throws(() => resolveFrameChain({frameDefs: [{id: 'a', parent: 'zz', matrix: identity()}]}, 'a'), /not defined/)
   t.assert.throws(() => resolveFrameChain({frameDefs: [
     {id: 'a', parent: 'b', matrix: identity()}, {id: 'b', parent: 'a', matrix: identity()},
@@ -53,10 +53,15 @@ test('unresolved frame and cycles throw', (t) => {
 
 test('indexToRoot composes chain with the placement', (t) => {
   const g = makeGrid({
-    frameDefs: [{id: 'stage', parent: null, matrix: translate(0, 0, 50)}],
+    frameDefs: [{id: 'stage', parent: null}],
     placement: {frame: 'stage', matrix: multiply(translate(1, 1, 1), scale(2))},
   })
   const r = indexToRoot(g)
-  near(t, transformPoint(r.matrix, [1, 1, 1]), [3, 3, 53])
+  near(t, transformPoint(r.matrix, [1, 1, 1]), [3, 3, 3])
   near(t, indexToParent(g.placement.matrix, [1, 1, 1]), [3, 3, 3])
+})
+
+test('a matrix on a root is never applied', (t) => {
+  const grid = {frameDefs: [{id: 'site', parent: null, matrix: translate(100, 0, 0)}]}
+  near(t, resolveFrameChain(grid, 'site').matrix, identity())
 })

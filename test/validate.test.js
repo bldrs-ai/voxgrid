@@ -131,20 +131,41 @@ test('left-handed VoxCity placement is valid', (t) => {
 test('frames: references must resolve', (t) => {
   const id = identity()
   const site = {id: 'site', parent: 'wgs84', enu: {lat: 1, lon: 2, height: 3}}
-  const stage = {id: 'stage', parent: null, matrix: id}
+  const stage = {id: 'stage', parent: null}
   t.assert.deepEqual(validateGrid(makeGrid({frameDefs: [stage, {id: 'obj', parent: 'stage', matrix: id}]})), [])
   has(t, validateGrid(makeGrid({frameDefs: [site]})), /'stage' is not in frameDefs/)
   has(t, validateGrid(makeGrid({frameDefs: [stage, {id: 'o', parent: 'nope', matrix: id}]})), /parent 'nope' does not resolve/)
   has(t, validateGrid(makeGrid({frameDefs: [stage, stage]})), /duplicate frame id/)
-  has(t, validateGrid(makeGrid({frameDefs: [{id: 'wgs84', parent: null, matrix: id}, stage]})), /reserved/)
+  has(t, validateGrid(makeGrid({frameDefs: [{id: 'wgs84', parent: null}, stage]})), /reserved/)
   has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: 'wgs84'}]})), /enu/)
   has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: 'wgs84', enu: {lat: 91, lon: 0, height: 0}}]})), /lat/)
   has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: 'wgs84', enu: {lat: 0, lon: 181, height: 0}}]})), /lon/)
   has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: 'wgs84', enu: {lat: 0, lon: 0, height: 0}, matrix: id}]})), /takes enu/)
-  has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: null, matrix: id, enu: {lat: 0, lon: 0, height: 0}}]})), /enu is only/)
-  has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: null, matrix: new Float64Array(9)}]})), /16 finite/)
+  has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: null, enu: {lat: 0, lon: 0, height: 0}}]})), /enu is only/)
+  has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: null}, {id: 'o', parent: 'stage', matrix: new Float64Array(9)}]})), /16 finite/)
+  has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: null, matrix: id}]})), /root frame.*no matrix/)
   has(t, validateGrid(makeGrid({frameDefs: [{id: 'stage', parent: 'a', matrix: id}, {id: 'a', parent: 'stage', matrix: id}]})), /cycle/)
   has(t, validateGrid(makeGrid({frameDefs: 'x'})), /frameDefs/)
+})
+
+test("placement.frame 'wgs84' has no anchor and is rejected", (t) => {
+  has(t, validateGrid(makeGrid({placement: {frame: 'wgs84', matrix: identity()}})), /placement\.frame.*wgs84/)
+  const site = {id: 'site', parent: 'wgs84', enu: {lat: 1, lon: 2, height: 3}}
+  t.assert.deepEqual(validateGrid(makeGrid({frameDefs: [site], placement: {frame: 'site', matrix: identity()}})), [])
+})
+
+test('linear placementTrack cannot flip handedness; step can', (t) => {
+  const mirror = fromRows([[0, 2, 0, 0], [2, 0, 0, 0], [0, 0, 2, 0], [0, 0, 0, 1]]) // (north, east, up)
+  const matrices = new Float64Array(32)
+  matrices.set(identity(), 0)
+  matrices.set(mirror, 16)
+  const mk = (interpolation) => makeGrid({placementTrack: {times: new Float64Array([0, 1]), matrices, interpolation}})
+  has(t, validateGrid(mk('linear')), /same handedness/)
+  t.assert.deepEqual(validateGrid(mk('step')), [])
+  const same = new Float64Array(32)
+  same.set(identity(), 0)
+  same.set(identity(), 16)
+  t.assert.deepEqual(validateGrid(makeGrid({placementTrack: {times: new Float64Array([0, 1]), matrices: same, interpolation: 'linear'}})), [])
 })
 
 test('placementTrack', (t) => {
@@ -169,6 +190,10 @@ test('voxelTrack: lengths and cell range', (t) => {
   has(t, validateGrid(mk({cells: new Uint32Array([0, 24])})), /outside the grid/)
   has(t, validateGrid(mk({cells: new Uint16Array([0, 1])})), /cells must be a Uint32Array/)
   has(t, validateGrid(mk({times: new Float64Array([0, 2, 1])})), /must not decrease/)
+})
+
+test('colour error mentions sRGB', (t) => {
+  has(t, validateGrid(makeGrid({materials: [{id: 1, name: 'a', color: [2, 0, 0]}, {id: 2, name: 'b', color: '#fff'}]})), /sRGB/)
 })
 
 test('instanceTrack: per-frame counts may differ; lengths must agree within a frame', (t) => {

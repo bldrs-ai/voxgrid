@@ -54,7 +54,12 @@ export function multiply(a, b) {
 }
 
 /**
- * Lengths of the first three columns: the per-axis pitch (the scale part).
+ * Lengths of the first three columns: the spacing between neighbouring cell
+ * centres along each index axis. Use this for meshers and legends.
+ *
+ * Under shear or a mirror it differs from `decomposeMatrix(m).scale`, which
+ * is signed (negative first entry for a mirror) and factors the shear out
+ * separately; use that scale only for interpolation and recomposition.
  * @return {[number, number, number]}
  */
 export function pitch(m) {
@@ -134,11 +139,20 @@ export function indexToParent(matrix, ijk) {
   return transformPoint(matrix, ijk)
 }
 
+/** Alias of `invert`, named for the picking recipe in the README. */
+export const invertMatrix = invert
+
 /**
  * A parent-frame point to fractional index space. Round to get the cell
  * (centre convention: cell i covers i - 0.5 .. i + 0.5).
+ *
+ * Inverting costs a 4x4 cofactor pass per call. For many points (picking,
+ * meshing) pass `inverse = invertMatrix(matrix)` computed once.
+ * @param {ArrayLike<number>} matrix
+ * @param {ArrayLike<number>} p
+ * @param {ArrayLike<number>} [inverse] precomputed `invertMatrix(matrix)`
  * @return {[number, number, number]}
  */
-export function parentToIndex(matrix, p) {
-  return transformPoint(invert(matrix), p)
+export function parentToIndex(matrix, p, inverse) {
+  return transformPoint(inverse || invert(matrix), p)
 }

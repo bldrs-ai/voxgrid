@@ -7,6 +7,11 @@ import {identity} from './matrix.js'
  * A mirrored matrix (negative determinant) gets a negative `scale[0]`, so
  * the rotation stays proper and keys of the same handedness interpolate well.
  *
+ * `scale` here is signed and separate from `shear`, so under shear or a
+ * mirror it differs from `pitch(m)` (column lengths). Use this for
+ * interpolation and recomposition; use `pitch` for cell spacing (meshers,
+ * legends).
+ *
  * @param {ArrayLike<number>} m 4x4 column-major, affine
  * @return {{translation: number[], rotation: number[], scale: number[], shear: number[]}}
  *   rotation is a unit quaternion [x, y, z, w]; shear is [h01, h02, h12]
@@ -128,6 +133,22 @@ export function interpolatePlacement(track, t) {
     scale: lerp(a.scale, b.scale),
     shear: lerp(a.shear, b.shear),
   })
+}
+
+/**
+ * Unit quaternion [x, y, z, w] for a rotation of `angle` radians about
+ * `axis`. A zero axis or zero angle gives the identity [0, 0, 0, 1].
+ * @param {ArrayLike<number>} axis
+ * @param {number} angle radians
+ * @return {number[]}
+ */
+export function quatFromAxisAngle(axis, angle) {
+  const l = Math.hypot(axis[0], axis[1], axis[2])
+  if (!(l > 0) || !angle) {
+    return [0, 0, 0, 1]
+  }
+  const s = Math.sin(angle / 2) / l
+  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)]
 }
 
 /** Quaternion slerp along the shorter arc. Quaternions are [x, y, z, w]. */

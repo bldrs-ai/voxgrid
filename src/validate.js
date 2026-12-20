@@ -70,7 +70,7 @@ export function validateGrid(grid) {
         err(p, 'name must be a string')
       }
       if (!validColor(mat.color)) {
-        err(p, 'color must be [r,g,b] or [r,g,b,a] in 0..1, or #rrggbb / #rrggbbaa')
+        err(p, 'color must be [r,g,b] or [r,g,b,a] in 0..1, or #rrggbb / #rrggbbaa (sRGB)')
       }
     })
   }
@@ -131,11 +131,17 @@ export function validateGrid(grid) {
           if (d.enu !== undefined) {
             err(p, "enu is only for a frame whose parent is 'wgs84'")
           }
-          if (!isMatrix(d.matrix)) {
-            err(p, 'matrix must be 16 finite numbers')
-          }
-          if (d.parent !== null && d.parent !== undefined && !frameIds.has(d.parent)) {
-            err(p, `parent '${d.parent}' does not resolve`)
+          if (d.parent === null || d.parent === undefined) {
+            if (d.matrix !== undefined) {
+              err(p, 'a root frame (parent: null) takes no matrix')
+            }
+          } else {
+            if (!isMatrix(d.matrix)) {
+              err(p, 'matrix must be 16 finite numbers')
+            }
+            if (!frameIds.has(d.parent)) {
+              err(p, `parent '${d.parent}' does not resolve`)
+            }
           }
         }
       })
@@ -161,7 +167,9 @@ export function validateGrid(grid) {
   } else {
     if (typeof pl.frame !== 'string' || !pl.frame) {
       err('placement.frame', 'must be a non-empty string')
-    } else if (Array.isArray(defs) && defs.length > 0 && pl.frame !== WGS84 && !frameIds.has(pl.frame)) {
+    } else if (pl.frame === WGS84) {
+      err('placement.frame', "'wgs84' is not a placement frame; place in a frame defined with enu on 'wgs84'")
+    } else if (Array.isArray(defs) && defs.length > 0 && !frameIds.has(pl.frame)) {
       err('placement.frame', `'${pl.frame}' is not in frameDefs`)
     }
     if (!isMatrix(pl.matrix)) {
@@ -188,6 +196,19 @@ export function validateGrid(grid) {
       checkTimes(t.times, p, err)
       if (t.matrices instanceof Float64Array && t.matrices.length !== 16 * t.times.length) {
         err(p, `matrices length ${t.matrices.length} != 16 * ${t.times.length} times`)
+      } else if (t.interpolation === 'linear') {
+        // Handedness cannot flip continuously: a lerped scale would pass
+        // through zero. Use 'step' to switch between a left- and right-handed key.
+        let pos = false
+        let neg = false
+        for (let n = 0; n < t.times.length; n++) {
+          const d = determinant(t.matrices.subarray(n * 16, n * 16 + 16))
+          pos = pos || d > 0
+          neg = neg || d < 0
+        }
+        if (pos && neg) {
+          err(p, "'linear' keys must all have the same handedness (determinant sign); use 'step'")
+        }
       }
     }
   }
