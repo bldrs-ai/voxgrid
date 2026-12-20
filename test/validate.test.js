@@ -168,6 +168,16 @@ test('linear placementTrack cannot flip handedness; step can', (t) => {
   t.assert.deepEqual(validateGrid(makeGrid({placementTrack: {times: new Float64Array([0, 1]), matrices: same, interpolation: 'linear'}})), [])
 })
 
+test('linear placementTrack with a plain-array matrices reports, never throws', (t) => {
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const grid = makeGrid({placementTrack: {times: Float64Array.of(0), matrices: identity, interpolation: 'linear'}})
+  let errors
+  t.assert.doesNotThrow(() => {
+    errors = validateGrid(grid)
+  })
+  has(t, errors, /matrices must be a Float64Array/)
+})
+
 test('placementTrack', (t) => {
   const mk = (o) => makeGrid({placementTrack: {times: new Float64Array([0, 1]), matrices: new Float64Array(32), interpolation: 'linear', ...o}})
   t.assert.deepEqual(validateGrid(mk({})), [])

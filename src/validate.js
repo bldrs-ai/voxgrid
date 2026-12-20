@@ -194,9 +194,12 @@ export function validateGrid(grid) {
     }
     if (t.times instanceof Float64Array) {
       checkTimes(t.times, p, err)
-      if (t.matrices instanceof Float64Array && t.matrices.length !== 16 * t.times.length) {
+      const matricesOk = t.matrices instanceof Float64Array
+      if (matricesOk && t.matrices.length !== 16 * t.times.length) {
         err(p, `matrices length ${t.matrices.length} != 16 * ${t.times.length} times`)
-      } else if (t.interpolation === 'linear') {
+      } else if (matricesOk && t.interpolation === 'linear') {
+        // Only reached with a Float64Array of the right length: a wrong type is
+        // already reported above, and validateGrid must never throw.
         // Handedness cannot flip continuously: a lerped scale would pass
         // through zero. Use 'step' to switch between a left- and right-handed key.
         let pos = false
